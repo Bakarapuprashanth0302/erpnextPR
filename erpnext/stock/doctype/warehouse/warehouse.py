@@ -78,6 +78,7 @@ class Warehouse(NestedSet):
 		self.validate_customer_change()
 		self.validate_parent_warehouse()
 		self.validate_disable_with_stock()
+		self.validate_disable_with_enabled_children()
 		self.validate_default_in_transit_warehouse()
 		self.warn_about_multiple_warehouse_account()
 
@@ -108,6 +109,17 @@ class Warehouse(NestedSet):
 			throw(
 				_("Warehouse {0} cannot be disabled as stock exists for Item {1}").format(
 					frappe.bold(self.name), frappe.bold(item_code)
+				)
+			)
+
+	def validate_disable_with_enabled_children(self):
+		if not (self.is_group and self.disabled) or self.is_new() or not self.has_value_changed("disabled"):
+			return
+
+		if child := frappe.db.get_value("Warehouse", {"parent_warehouse": self.name, "disabled": 0}):
+			throw(
+				_("Warehouse {0} cannot be disabled as it has the enabled child Warehouse {1}").format(
+					frappe.bold(self.name), frappe.bold(child)
 				)
 			)
 
