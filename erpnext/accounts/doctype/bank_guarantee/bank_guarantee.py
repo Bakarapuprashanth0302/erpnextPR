@@ -46,6 +46,9 @@ class BankGuarantee(Document):
 		if not (self.customer or self.supplier):
 			frappe.throw(_("Select the customer or supplier."))
 
+		if self.start_date and self.end_date:
+			self.validate_from_to_dates("start_date", "end_date")
+
 	def on_submit(self):
 		if not self.bank_guarantee_number:
 			frappe.throw(_("Enter the Bank Guarantee Number before submitting."))
