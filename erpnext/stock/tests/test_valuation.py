@@ -6,7 +6,7 @@ from hypothesis import strategies as st
 
 from erpnext.stock.doctype.item.test_item import make_item
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
-from erpnext.stock.valuation import FIFOValuation, LIFOValuation, round_off_if_near_zero
+from erpnext.stock.valuation import FIFOValuation, LIFOValuation, round_off_if_near_zero, round_rate
 from erpnext.tests.utils import ERPNextTestSuite
 
 qty_gen = st.floats(min_value=-1e6, max_value=1e6)
@@ -397,3 +397,42 @@ class TestLIFOValuationSLE(ERPNextTestSuite):
 
 		out5 = self._make_stock_entry(-5)
 		self.assertStockQueue(out5, [])
+
+
+class TestRoundRate(ERPNextTestSuite):
+	"""round_rate() rounds a rate to 9 decimals (database precision) with commercial rounding."""
+
+	def test_rate_within_precision_is_unchanged(self):
+		self.assertEqual(round_rate(100), 100)
+		self.assertEqual(round_rate(12.5), 12.5)
+		self.assertEqual(round_rate(1.234567891), 1.234567891)
+
+	def test_rate_is_rounded_to_nine_decimals(self):
+		# below and above the half-way point of the 9th decimal
+		self.assertEqual(round_rate(1.0000000004), 1.0)
+		self.assertEqual(round_rate(1.0000000006), 1.000000001)
+
+	def test_negative_rate_is_rounded_away_from_zero(self):
+		self.assertEqual(round_rate(-12.5), -12.5)
+		self.assertEqual(round_rate(-1.0000000004), -1.0)
+		self.assertEqual(round_rate(-1.0000000006), -1.000000001)
+
+	def test_zero_rate(self):
+		self.assertEqual(round_rate(0), 0)
+		self.assertEqual(round_rate(0.0), 0)
+
+	def test_none_rate_is_treated_as_zero(self):
+		self.assertEqual(round_rate(None), 0)
+
+	def test_very_small_rate(self):
+		# a rate that only exists beyond the 9th decimal rounds to zero ...
+		self.assertEqual(round_rate(1e-10), 0)
+		self.assertEqual(round_rate(-1e-10), 0)
+		# ... and one that rounds up to the smallest storable rate keeps its sign
+		self.assertEqual(round_rate(6e-10), 1e-9)
+		self.assertEqual(round_rate(-6e-10), -1e-9)
+		self.assertEqual(round_rate(1e-9), 1e-9)
+
+	def test_rounding_is_idempotent(self):
+		rate = round_rate(3.141592653589793)
+		self.assertEqual(round_rate(rate), rate)
