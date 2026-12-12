@@ -216,6 +216,21 @@ class TestWarehouse(ERPNextTestSuite):
 		doc.disabled = 1
 		self.assertRaises(frappe.ValidationError, doc.save)
 
+	def test_group_warehouse_with_enabled_child_cannot_be_disabled(self):
+		group = create_warehouse("_Test Disable Group WH", {"is_group": 1})
+		child = create_warehouse("_Test Disable Group Child WH", {"parent_warehouse": group})
+
+		doc = frappe.get_doc("Warehouse", group)
+		doc.disabled = 1
+		self.assertRaises(frappe.ValidationError, doc.save)
+
+		# once every child is disabled, the group can be disabled too
+		frappe.db.set_value("Warehouse", child, "disabled", 1)
+		doc = frappe.get_doc("Warehouse", group)
+		doc.disabled = 1
+		doc.save()
+		self.assertEqual(frappe.db.get_value("Warehouse", group, "disabled"), 1)
+
 	def test_default_in_transit_warehouse_must_be_transit_ledger(self):
 		doc = frappe.get_doc("Warehouse", create_warehouse("_Test Transit Default WH"))
 		group = frappe.db.get_value("Warehouse", {"company": "_Test Company", "is_group": 1}, "name")
