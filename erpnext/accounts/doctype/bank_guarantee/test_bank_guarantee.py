@@ -40,6 +40,19 @@ class TestBankGuarantee(ERPNextTestSuite):
 		doc = self.make_bg(customer=None)
 		self.assertRaises(frappe.ValidationError, doc.insert)
 
+	def test_zero_amount_is_rejected(self):
+		doc = self.make_bg(amount=0)
+		self.assertRaises(frappe.ValidationError, doc.insert)
+
+	def test_negative_amount_is_rejected(self):
+		doc = self.make_bg(amount=-500)
+		self.assertRaises(frappe.ValidationError, doc.insert)
+
+	def test_positive_amount_is_saved(self):
+		doc = self.make_bg(amount=500)
+		doc.insert()
+		self.assertEqual(flt(frappe.db.get_value("Bank Guarantee", doc.name, "amount")), 500)
+
 	def test_submit_requires_guarantee_number(self):
 		doc = self.make_bg(bank_guarantee_number="")
 		doc.insert()
