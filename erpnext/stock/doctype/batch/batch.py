@@ -358,9 +358,14 @@ def get_batches_by_oldest(item_code: str, warehouse: str):
 @frappe.whitelist(methods=["POST"])
 def split_batch(batch_no: str, item_code: str, warehouse: str, qty: float, new_batch_id: str | None = None):
 	"""Split the batch into a new batch"""
+<<<<<<< ours
 	qty = flt(qty)
 	if qty <= 0:
 		frappe.throw(_("Quantity to split must be greater than zero"))
+=======
+	qty = flt(qty, frappe.get_precision("Stock Entry Detail", "qty"))
+	validate_split_batch_qty(batch_no, warehouse, qty)
+>>>>>>> theirs
 
 	company = frappe.db.get_value("Warehouse", warehouse, "company")
 	batch = make_split_batch(batch_no, item_code, new_batch_id, company)
@@ -406,6 +411,20 @@ def split_batch(batch_no: str, item_code: str, warehouse: str, qty: float, new_b
 	stock_entry.submit()
 
 	return batch.name
+
+
+def validate_split_batch_qty(batch_no: str, warehouse: str, qty: float):
+	if qty <= 0:
+		frappe.throw(_("Qty to split must be greater than zero"))
+
+	precision = frappe.get_precision("Stock Entry Detail", "qty")
+	batch_qty = flt(get_batch_qty(batch_no=batch_no, warehouse=warehouse), precision)
+	if qty > batch_qty:
+		frappe.throw(
+			_("Qty to split ({0}) cannot be greater than the qty of Batch {1} in Warehouse {2} ({3})").format(
+				qty, frappe.bold(batch_no), frappe.bold(warehouse), batch_qty
+			)
+		)
 
 
 def make_split_batch(batch_no, item_code, new_batch_id=None, company=None):
