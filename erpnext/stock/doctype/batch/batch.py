@@ -358,9 +358,12 @@ def get_batches_by_oldest(item_code: str, warehouse: str):
 @frappe.whitelist(methods=["POST"])
 def split_batch(batch_no: str, item_code: str, warehouse: str, qty: float, new_batch_id: str | None = None):
 	"""Split the batch into a new batch"""
+	qty = flt(qty)
+	if qty <= 0:
+		frappe.throw(_("Quantity to split must be greater than zero"))
+
 	company = frappe.db.get_value("Warehouse", warehouse, "company")
 	batch = make_split_batch(batch_no, item_code, new_batch_id, company)
-	qty = flt(qty)
 
 	from_bundle_id = make_batch_bundle(
 		item_code=item_code,

@@ -632,6 +632,21 @@ class TestBatch(ERPNextTestSuite):
 		self.assertEqual(get_batch_qty(batch_no, receipt.items[0].warehouse), 78)
 		self.assertEqual(get_batch_qty(new_batch, receipt.items[0].warehouse), 22)
 
+	def test_split_batch_rejects_zero_and_negative_qty(self):
+		from erpnext.stock.doctype.batch.batch import split_batch
+
+		receipt = self.test_purchase_receipt()
+		warehouse = receipt.items[0].warehouse
+		batch_no = get_batch_from_bundle(receipt.items[0].serial_and_batch_bundle)
+		batch_count = frappe.db.count("Batch")
+
+		for qty in (0, -5):
+			with self.assertRaises(ValidationError):
+				split_batch(batch_no, "ITEM-BATCH-1", warehouse, qty)
+
+		self.assertEqual(frappe.db.count("Batch"), batch_count)
+		self.assertEqual(get_batch_qty(batch_no, warehouse), 100)
+
 	def test_split_batch_keeps_source_dates_and_parent(self):
 		from erpnext.stock.doctype.batch.batch import split_batch
 
