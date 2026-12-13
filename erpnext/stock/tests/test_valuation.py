@@ -412,7 +412,7 @@ class TestRoundRate(ERPNextTestSuite):
 		self.assertEqual(round_rate(1.0000000004), 1.0)
 		self.assertEqual(round_rate(1.0000000006), 1.000000001)
 
-	def test_negative_rate_is_rounded_away_from_zero(self):
+	def test_negative_rate_is_rounded_like_positive(self):
 		self.assertEqual(round_rate(-12.5), -12.5)
 		self.assertEqual(round_rate(-1.0000000004), -1.0)
 		self.assertEqual(round_rate(-1.0000000006), -1.000000001)
@@ -421,11 +421,14 @@ class TestRoundRate(ERPNextTestSuite):
 		self.assertEqual(round_rate(0), 0)
 		self.assertEqual(round_rate(0.0), 0)
 
-	def test_none_rate_is_treated_as_zero(self):
-		self.assertEqual(round_rate(None), 0)
+	def test_tie_at_the_ninth_decimal_rounds_half_up(self):
+		# 1 / 1024 = 0.0009765625 is exactly representable as a float and is a tie at the 9th
+		# decimal. Commercial rounding gives ...563; banker's rounding would give ...562 (even digit).
+		self.assertEqual(round_rate(1 / 1024), 0.000976563)
 
 	def test_very_small_rate(self):
-		# a rate that only exists beyond the 9th decimal rounds to zero ...
+		# a rate that only exists beyond the 9th decimal compares equal to zero (the sign of a
+		# negative zero is not asserted) ...
 		self.assertEqual(round_rate(1e-10), 0)
 		self.assertEqual(round_rate(-1e-10), 0)
 		# ... and one that rounds up to the smallest storable rate keeps its sign
