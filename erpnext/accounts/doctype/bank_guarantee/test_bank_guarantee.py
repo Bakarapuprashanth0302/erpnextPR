@@ -40,6 +40,28 @@ class TestBankGuarantee(ERPNextTestSuite):
 		doc = self.make_bg(customer=None)
 		self.assertRaises(frappe.ValidationError, doc.insert)
 
+	def assert_amount_rejected(self, doc, **insert_args):
+		with self.assertRaises(frappe.ValidationError) as ctx:
+			doc.insert(**insert_args)
+		self.assertEqual(str(ctx.exception), "Amount must be greater than zero.")
+
+	def test_zero_amount_is_rejected(self):
+		self.assert_amount_rejected(self.make_bg(amount=0))
+
+	def test_negative_amount_is_rejected(self):
+		self.assert_amount_rejected(self.make_bg(amount=-500))
+
+	def test_missing_amount_is_rejected_even_when_mandatory_is_ignored(self):
+		# an API draft created with ignore_mandatory must not skip the amount check
+		doc = self.make_bg()
+		doc.amount = None
+		self.assert_amount_rejected(doc, ignore_mandatory=True)
+
+	def test_positive_amount_is_saved(self):
+		doc = self.make_bg(amount=500)
+		doc.insert()
+		self.assertEqual(flt(frappe.db.get_value("Bank Guarantee", doc.name, "amount")), 500)
+
 	def test_submit_requires_guarantee_number(self):
 		doc = self.make_bg(bank_guarantee_number="")
 		doc.insert()
