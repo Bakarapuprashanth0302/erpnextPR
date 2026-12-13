@@ -399,6 +399,32 @@ class TestCustomer(ERPNextTestSuite):
 		if credit_limit > outstanding_amt:
 			set_credit_limit("_Test Customer", "_Test Company", credit_limit)
 
+	def test_credit_limit_error_message_uses_field_label(self):
+		from erpnext.selling.doctype.customer.customer import check_credit_limit
+
+		label = frappe.get_meta("Customer Credit Limit").get_label("credit_limit")
+		self.assertEqual(label, "Credit Limit")
+
+		with (
+			patch("erpnext.selling.doctype.customer.customer.get_credit_limit", return_value=100),
+			patch("erpnext.selling.doctype.customer.customer.get_customer_outstanding", return_value=500),
+			patch(
+				"erpnext.selling.doctype.customer.customer.get_credit_controller_users",
+				return_value=["Administrator"],
+			),
+			patch("erpnext.selling.doctype.customer.customer.frappe.get_roles", return_value=[]),
+			patch("erpnext.selling.doctype.customer.customer.frappe.has_permission", return_value=False),
+		):
+			frappe.clear_messages()
+			with self.assertRaises(frappe.ValidationError):
+				check_credit_limit("_Test Customer", "_Test Company")
+
+		messages = [
+			(json.loads(m) if isinstance(m, str) else m).get("message") for m in frappe.local.message_log
+		]
+		self.assertTrue(any(m and "Credit Limit has been crossed" in m for m in messages), messages)
+		self.assertFalse(any(m and "credit_limit" in m for m in messages), messages)
+
 	def test_customer_credit_limit_after_submit(self):
 		from erpnext.controllers.accounts_controller import update_child_qty_rate
 		from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order

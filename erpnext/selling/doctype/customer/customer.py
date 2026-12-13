@@ -654,8 +654,9 @@ def check_credit_limit(customer, company, ignore_outstanding_sales_order=False, 
 	)
 
 	if credit_limit > 0 and customer_outstanding > credit_limit:
-		message = _("Credit limit has been crossed for customer {0} ({1}/{2})").format(
-			customer, customer_outstanding, credit_limit
+		credit_limit_label = _(frappe.get_meta("Customer Credit Limit").get_label("credit_limit"))
+		message = _("{0} has been crossed for customer {1} ({2}/{3})").format(
+			credit_limit_label, customer, customer_outstanding, credit_limit
 		)
 
 		message += "<br><br>"
