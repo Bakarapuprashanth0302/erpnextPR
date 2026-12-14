@@ -1989,3 +1989,24 @@ class TestAccountsReceivable(ERPNextTestSuite, AccountsTestMixin):
 					if partner_a_si.name in rows:
 						self.assertEqual(rows[partner_a_si.name].credit_note, 100)
 						self.assertEqual(rows[partner_a_si.name].outstanding, 100)
+
+	def test_invalid_ageing_range_is_refused(self):
+		for ageing_range in ("30, sixty, 90", "30, 60.5, 90", "-30, 60", "60, 30", "30, 30, 60"):
+			with self.subTest(ageing_range=ageing_range):
+				with self.assertRaises(frappe.ValidationError):
+					ReceivablePayableReport({"company": self.company, "range": ageing_range})
+
+	def test_valid_ageing_range_is_kept(self):
+		for ageing_range, expected in (
+			("30, 60, 90, 120", ["30", "60", "90", "120"]),
+			("15,30", ["15", "30"]),
+			(" 7 , 14 ,", ["7", "14"]),
+			("45", ["45"]),
+		):
+			with self.subTest(ageing_range=ageing_range):
+				report = ReceivablePayableReport({"company": self.company, "range": ageing_range})
+				self.assertEqual(report.ranges, expected)
+
+		# a blank filter falls back to the default buckets
+		report = ReceivablePayableReport({"company": self.company, "range": ""})
+		self.assertEqual(report.ranges, ["30", "60", "90", "120"])

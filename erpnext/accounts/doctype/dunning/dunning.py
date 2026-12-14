@@ -287,7 +287,7 @@ class Dunning(AccountsController):
 
 		for row in self.overdue_payments:
 			row.overdue_days = (getdate(self.posting_date) - getdate(row.due_date)).days or 0
-			row.interest = row.outstanding * daily_interest * row.overdue_days
+			row.interest = flt(row.outstanding * daily_interest * row.overdue_days, row.precision("interest"))
 
 	def validate_totals(self):
 		self.total_outstanding = sum(row.outstanding for row in self.overdue_payments)

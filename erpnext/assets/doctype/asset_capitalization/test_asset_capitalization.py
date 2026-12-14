@@ -522,6 +522,26 @@ class TestAssetCapitalization(ERPNextTestSuite):
 				self.assertEqual(target_asset.db_get("docstatus"), 2)
 				self.assertNotEqual(consumed_asset.db_get("status"), "Capitalized")
 
+	def test_target_asset_cost_update_locks_the_asset_row(self):
+		from unittest.mock import call, patch
+
+		consumed_asset = create_asset(submit=1, warehouse="Stores - _TC")
+		target_asset = create_asset(asset_type="Composite Asset", warehouse="Stores - _TC")
+		asset_capitalization = create_asset_capitalization(
+			target_asset=target_asset.name, consumed_asset=consumed_asset.name
+		)
+		cost_fields = ["net_purchase_amount", "purchase_amount", "total_asset_cost"]
+		before = frappe.db.get_value("Asset", target_asset.name, cost_fields, as_dict=True)
+
+		with patch.object(frappe, "get_doc", wraps=frappe.get_doc) as get_doc:
+			asset_capitalization.add_to_target_asset_cost(100)
+
+		self.assertIn(call("Asset", target_asset.name, for_update=True), get_doc.call_args_list)
+
+		after = frappe.db.get_value("Asset", target_asset.name, cost_fields, as_dict=True)
+		for fieldname in cost_fields:
+			self.assertEqual(flt(after[fieldname]), flt(before[fieldname]) + 100)
+
 	def test_consumed_asset_cannot_be_added_twice(self):
 		consumed_asset = create_asset(submit=1, warehouse="Stores - _TC")
 		target_asset = create_asset(asset_type="Composite Asset", warehouse="Stores - _TC")

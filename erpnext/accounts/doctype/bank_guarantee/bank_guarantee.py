@@ -5,6 +5,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import flt
 
 
 class BankGuarantee(Document):
@@ -48,6 +49,9 @@ class BankGuarantee(Document):
 
 		if self.start_date and self.end_date:
 			self.validate_from_to_dates("start_date", "end_date")
+
+		if flt(self.amount, self.precision("amount")) <= 0:
+			frappe.throw(_("Amount must be greater than zero."))
 
 	def on_submit(self):
 		if not self.bank_guarantee_number:
