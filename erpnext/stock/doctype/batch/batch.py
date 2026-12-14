@@ -361,6 +361,23 @@ def split_batch(batch_no: str, item_code: str, warehouse: str, qty: float, new_b
 	qty = flt(qty, frappe.get_precision("Stock Entry Detail", "qty"))
 	validate_split_batch_qty(batch_no, warehouse, qty)
 
+	# Callers such as background jobs, patches and scripts catch an error from split_batch and then commit.
+	# Undo everything the call did if a step after the new Batch is inserted fails, so they do not commit
+	# a stray Batch and draft bundles. The name is unique per call so that a nested call cannot release
+	# the savepoint of an outer one.
+	save_point = f"split_batch_{frappe.generate_hash(length=10)}"
+	frappe.db.savepoint(save_point)
+	try:
+		new_batch = _split_batch(batch_no, item_code, warehouse, qty, new_batch_id)
+	except Exception:
+		frappe.db.rollback(save_point=save_point)
+		raise
+
+	frappe.db.release_savepoint(save_point)
+	return new_batch
+
+
+def _split_batch(batch_no: str, item_code: str, warehouse: str, qty: float, new_batch_id: str | None = None):
 	company = frappe.db.get_value("Warehouse", warehouse, "company")
 	batch = make_split_batch(batch_no, item_code, new_batch_id, company)
 
