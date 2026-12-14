@@ -281,6 +281,33 @@ class TestDunning(ERPNextTestSuite):
 		self.assertEqual(round(dunning.dunning_amount, 2), 10.41)
 		self.assertEqual(round(dunning.grand_total, 2), 110.41)
 
+	def test_interest_is_rounded_per_row_before_totals(self):
+		create_payment_terms_template_for_dunning()
+		invoice = create_sales_invoice_against_cost_center(
+			posting_date=add_days(today(), -15), qty=1, rate=100, do_not_submit=True
+		)
+		invoice.payment_terms_template = "_Test 50-50 for Dunning"
+		invoice.submit()
+
+		dunning = create_dunning_from_sales_invoice(invoice.name)
+		dunning.rate_of_interest = 12
+		dunning.save()
+
+		self.assertEqual(len(dunning.overdue_payments), 2)
+		precision = dunning.overdue_payments[0].precision("interest")
+		unrounded = [row.outstanding * 12 / 100 / 365 * row.overdue_days for row in dunning.overdue_payments]
+		expected = [flt(interest, precision) for interest in unrounded]
+
+		# the scenario only proves something if rounding per row changes the total
+		self.assertNotEqual(flt(sum(unrounded), precision), flt(sum(expected), precision))
+
+		self.assertEqual([row.interest for row in dunning.overdue_payments], expected)
+		# the total is the sum of the interest shown on the rows, not of the unrounded values
+		self.assertEqual(flt(dunning.total_interest, precision), flt(sum(expected), precision))
+		self.assertEqual(
+			flt(dunning.dunning_amount, precision), flt(dunning.total_interest + dunning.dunning_fee, precision)
+		)
+
 	def test_dunning_with_payment_entry(self):
 		dunning = create_dunning(overdue_days=15, dunning_type_name="Second Notice - _TC")
 		dunning.submit()
