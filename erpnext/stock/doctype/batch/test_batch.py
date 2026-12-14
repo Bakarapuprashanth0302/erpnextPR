@@ -717,6 +717,7 @@ class TestBatch(ERPNextTestSuite):
 		self.assertEqual(frappe.db.count("Serial and Batch Bundle", bundles), bundle_count)
 		self.assertEqual(get_batch_qty(batch_no, warehouse), 100)
 
+	# The savepoint name must be unique per call, or an inner call releases the outer savepoint.
 	def test_nested_split_batch_calls_do_not_clash(self):
 		from erpnext.stock.doctype.batch.batch import split_batch
 		from erpnext.stock.doctype.stock_entry.stock_entry import StockEntry
