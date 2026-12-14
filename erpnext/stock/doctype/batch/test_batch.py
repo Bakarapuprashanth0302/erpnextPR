@@ -654,6 +654,27 @@ class TestBatch(ERPNextTestSuite):
 		)
 		self.assertEqual(frappe.db.get_value("Batch", new_batch, "parent_batch"), batch_no)
 
+	def test_split_batch_leaves_nothing_behind_when_the_repack_fails(self):
+		from erpnext.stock.doctype.batch.batch import split_batch
+		from erpnext.stock.doctype.stock_entry.stock_entry import StockEntry
+
+		receipt = self.test_purchase_receipt()
+		warehouse = receipt.items[0].warehouse
+		batch_no = get_batch_from_bundle(receipt.items[0].serial_and_batch_bundle)
+		child_batches = {"parent_batch": batch_no}
+		bundles = {"item_code": "ITEM-BATCH-1"}
+		batch_count = frappe.db.count("Batch", child_batches)
+		bundle_count = frappe.db.count("Serial and Batch Bundle", bundles)
+
+		# the caller catches the error and goes on, as a background job or a script would
+		with patch.object(StockEntry, "submit", side_effect=ValidationError("Repack failed")):
+			with self.assertRaisesRegex(ValidationError, "Repack failed"):
+				split_batch(batch_no, "ITEM-BATCH-1", warehouse, 22)
+
+		self.assertEqual(frappe.db.count("Batch", child_batches), batch_count)
+		self.assertEqual(frappe.db.count("Serial and Batch Bundle", bundles), bundle_count)
+		self.assertEqual(get_batch_qty(batch_no, warehouse), 100)
+
 	def make_serial_and_batch_stock(self, qty):
 		item_code = make_item(
 			properties={

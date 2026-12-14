@@ -358,6 +358,21 @@ def get_batches_by_oldest(item_code: str, warehouse: str):
 @frappe.whitelist(methods=["POST"])
 def split_batch(batch_no: str, item_code: str, warehouse: str, qty: float, new_batch_id: str | None = None):
 	"""Split the batch into a new batch"""
+	# The new Batch has to exist before its Serial and Batch Bundle is made. If a later step fails, undo
+	# everything done here, so a caller that catches the error and commits is not left with a stray Batch.
+	save_point = "split_batch"
+	frappe.db.savepoint(save_point)
+	try:
+		new_batch = _split_batch(batch_no, item_code, warehouse, qty, new_batch_id)
+	except Exception:
+		frappe.db.rollback(save_point=save_point)
+		raise
+
+	frappe.db.release_savepoint(save_point)
+	return new_batch
+
+
+def _split_batch(batch_no: str, item_code: str, warehouse: str, qty: float, new_batch_id: str | None = None):
 	company = frappe.db.get_value("Warehouse", warehouse, "company")
 	batch = make_split_batch(batch_no, item_code, new_batch_id, company)
 	qty = flt(qty)
