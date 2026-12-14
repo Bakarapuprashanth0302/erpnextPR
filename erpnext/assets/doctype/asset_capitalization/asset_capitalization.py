@@ -490,7 +490,9 @@ class AssetCapitalization(StockController):
 		)
 
 	def add_to_target_asset_cost(self, amount: float) -> None:
-		asset_doc = frappe.get_doc("Asset", self.target_asset)
+		# Lock the target Asset row before reading its cost, so a concurrent capitalization on the
+		# same draft Asset waits and adds to this one's result instead of overwriting it.
+		asset_doc = frappe.get_doc("Asset", self.target_asset, for_update=True)
 		asset_doc.db_set(
 			{
 				"net_purchase_amount": asset_doc.net_purchase_amount + amount,
