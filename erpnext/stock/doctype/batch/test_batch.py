@@ -729,13 +729,15 @@ class TestBatch(ERPNextTestSuite):
 		batch_count = frappe.db.count("Batch", child_batches)
 		bundle_count = frappe.db.count("Serial and Batch Bundle", bundles)
 		original_submit = StockEntry.submit
+		outer_repack_seen = []
 		inner_splits = []
 
 		def submit(stock_entry):
-			if inner_splits:
+			if outer_repack_seen:
 				return original_submit(stock_entry)
 
 			# the outer split is at its Repack: a whole second split succeeds inside it, then the outer fails
+			outer_repack_seen.append(True)
 			inner_splits.append(split_batch(batch_no, "ITEM-BATCH-1", warehouse, 10))
 			raise ValidationError("Outer repack failed")
 
