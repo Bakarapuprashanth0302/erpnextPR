@@ -632,6 +632,48 @@ class TestBatch(ERPNextTestSuite):
 		self.assertEqual(get_batch_qty(batch_no, receipt.items[0].warehouse), 78)
 		self.assertEqual(get_batch_qty(new_batch, receipt.items[0].warehouse), 22)
 
+	def test_split_batch_rejects_qty_not_greater_than_zero(self):
+		from erpnext.stock.doctype.batch.batch import split_batch
+
+		receipt = self.test_purchase_receipt()
+		warehouse = receipt.items[0].warehouse
+		batch_no = get_batch_from_bundle(receipt.items[0].serial_and_batch_bundle)
+		batch_count = frappe.db.count("Batch", {"parent_batch": batch_no})
+
+		for qty in (0, -5):
+			with self.assertRaises(ValidationError):
+				split_batch(batch_no, "ITEM-BATCH-1", warehouse, qty)
+
+		# nothing was created or moved
+		self.assertEqual(frappe.db.count("Batch", {"parent_batch": batch_no}), batch_count)
+		self.assertEqual(get_batch_qty(batch_no, warehouse), 100)
+
+	def test_split_batch_rejects_qty_more_than_batch_qty(self):
+		from erpnext.stock.doctype.batch.batch import split_batch
+
+		receipt = self.test_purchase_receipt()
+		warehouse = receipt.items[0].warehouse
+		batch_no = get_batch_from_bundle(receipt.items[0].serial_and_batch_bundle)
+		batch_count = frappe.db.count("Batch", {"parent_batch": batch_no})
+
+		with self.assertRaises(ValidationError):
+			split_batch(batch_no, "ITEM-BATCH-1", warehouse, 100.5)
+
+		self.assertEqual(frappe.db.count("Batch", {"parent_batch": batch_no}), batch_count)
+		self.assertEqual(get_batch_qty(batch_no, warehouse), 100)
+
+	def test_split_batch_allows_the_whole_batch_qty(self):
+		from erpnext.stock.doctype.batch.batch import split_batch
+
+		receipt = self.test_purchase_receipt()
+		warehouse = receipt.items[0].warehouse
+		batch_no = get_batch_from_bundle(receipt.items[0].serial_and_batch_bundle)
+
+		new_batch = split_batch(batch_no, "ITEM-BATCH-1", warehouse, 100)
+
+		self.assertEqual(get_batch_qty(batch_no, warehouse), 0)
+		self.assertEqual(get_batch_qty(new_batch, warehouse), 100)
+
 	def test_split_batch_keeps_source_dates_and_parent(self):
 		from erpnext.stock.doctype.batch.batch import split_batch
 

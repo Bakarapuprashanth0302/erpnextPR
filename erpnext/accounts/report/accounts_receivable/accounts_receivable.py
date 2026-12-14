@@ -3,6 +3,7 @@
 
 
 from collections import OrderedDict
+from itertools import pairwise
 
 import frappe
 from frappe import _, qb, query_builder, scrub
@@ -63,7 +64,7 @@ class ReceivablePayableReport:
 
 		if not self.filters.range:
 			self.filters.range = "30, 60, 90, 120"
-		self.ranges = [num.strip() for num in self.filters.range.split(",") if num.strip().isdigit()]
+		self.ranges = self.get_validated_ranges(self.filters.range)
 		self.range_numbers = [num for num in range(1, len(self.ranges) + 2)]
 		self.ple_fetch_method = (
 			frappe.get_single_value("Accounts Settings", "receivable_payable_fetch_method")
@@ -72,6 +73,39 @@ class ReceivablePayableReport:
 		self.advance_payment_doctypes = frappe.get_hooks(
 			"advance_payment_receivable_doctypes"
 		) + frappe.get_hooks("advance_payment_payable_doctypes")
+
+	@staticmethod
+	def get_validated_ranges(range_filter):
+		"""Ageing range filter ("30, 60, 90") as a list of day limits; blank entries are ignored.
+
+		Every limit must be a whole number of days and each one larger than the one before,
+		otherwise the buckets would silently hold the wrong invoices.
+		"""
+		ranges = [num.strip() for num in cstr(range_filter).split(",") if num.strip()]
+
+		invalid = [num for num in ranges if not num.isdigit()]
+		if invalid:
+			frappe.throw(
+				_("Ageing Range must have whole numbers of days separated by commas, found: {0}").format(
+					", ".join(frappe.bold(num) for num in invalid)
+				),
+				title=_("Invalid Ageing Range"),
+			)
+
+		if not ranges:
+			frappe.throw(
+				_("Ageing Range must have at least one number of days"), title=_("Invalid Ageing Range")
+			)
+
+		if any(cint(current) <= cint(previous) for previous, current in pairwise(ranges)):
+			frappe.throw(
+				_("Ageing Range must be in ascending order without repeats, found: {0}").format(
+					", ".join(ranges)
+				),
+				title=_("Invalid Ageing Range"),
+			)
+
+		return ranges
 
 	def run(self, args):
 		self.filters.update(args)
