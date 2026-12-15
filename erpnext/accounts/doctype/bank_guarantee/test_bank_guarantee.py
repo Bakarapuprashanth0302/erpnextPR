@@ -67,6 +67,30 @@ class TestBankGuarantee(ERPNextTestSuite):
 		self.assertEqual(details.customer, so.customer)
 		self.assertEqual(flt(details.grand_total), flt(so.grand_total))
 
+	def assert_amount_rejected(self, amount):
+		with self.subTest(amount=amount):
+			doc = self.make_bg(amount=amount)
+			with self.assertRaisesRegex(frappe.ValidationError, "Amount must be greater than zero"):
+				doc.insert()
+
+	def test_zero_amount_is_rejected(self):
+		self.assert_amount_rejected(0)
+
+	def test_negative_amount_is_rejected(self):
+		for amount in (-0.01, -1000):
+			self.assert_amount_rejected(amount)
+
+	def test_amount_rounding_to_zero_is_rejected(self):
+		self.assert_amount_rejected(0.001)
+
+	def test_positive_amount_is_saved(self):
+		# bank_guarantee_number is unique, so each amount gets its own number
+		for idx, amount in enumerate((0.01, 1000)):
+			with self.subTest(amount=amount):
+				doc = self.make_bg(amount=amount, bank_guarantee_number=f"BG-AMT-{idx}")
+				doc.insert()
+				self.assertTrue(frappe.db.exists("Bank Guarantee", doc.name))
+
 	def test_end_date_before_start_date_is_rejected(self):
 		doc = self.make_bg(start_date="2026-06-30", end_date="2026-06-01")
 		self.assertRaises(frappe.ValidationError, doc.insert)
@@ -76,6 +100,7 @@ class TestBankGuarantee(ERPNextTestSuite):
 		same_day.insert()
 		self.assertTrue(frappe.db.exists("Bank Guarantee", same_day.name))
 
-		later = self.make_bg(start_date="2026-06-01", end_date="2026-06-30")
+		# bank_guarantee_number is unique, so the second record needs its own number
+		later = self.make_bg(start_date="2026-06-01", end_date="2026-06-30", bank_guarantee_number="BG-002")
 		later.insert()
 		self.assertTrue(frappe.db.exists("Bank Guarantee", later.name))
