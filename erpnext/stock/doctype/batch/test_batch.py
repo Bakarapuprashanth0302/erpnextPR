@@ -641,7 +641,7 @@ class TestBatch(ERPNextTestSuite):
 		batch_count = frappe.db.count("Batch", {"parent_batch": batch_no})
 
 		for qty in (0, -5):
-			with self.assertRaises(ValidationError):
+			with self.assertRaisesRegex(ValidationError, "Qty to split must be greater than zero"):
 				split_batch(batch_no, "ITEM-BATCH-1", warehouse, qty)
 
 		# nothing was created or moved
@@ -656,7 +656,7 @@ class TestBatch(ERPNextTestSuite):
 		batch_no = get_batch_from_bundle(receipt.items[0].serial_and_batch_bundle)
 		batch_count = frappe.db.count("Batch", {"parent_batch": batch_no})
 
-		with self.assertRaises(ValidationError):
+		with self.assertRaisesRegex(ValidationError, r"Qty to split \(100\.5\) cannot be greater than"):
 			split_batch(batch_no, "ITEM-BATCH-1", warehouse, 100.5)
 
 		self.assertEqual(frappe.db.count("Batch", {"parent_batch": batch_no}), batch_count)
