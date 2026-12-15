@@ -67,6 +67,25 @@ class TestBankGuarantee(ERPNextTestSuite):
 		self.assertEqual(details.customer, so.customer)
 		self.assertEqual(flt(details.grand_total), flt(so.grand_total))
 
+	def test_zero_amount_is_rejected(self):
+		doc = self.make_bg(amount=0)
+		self.assertRaises(frappe.ValidationError, doc.insert)
+
+	def test_negative_amount_is_rejected(self):
+		for amount in (-0.01, -1000):
+			doc = self.make_bg(amount=amount)
+			self.assertRaises(frappe.ValidationError, doc.insert)
+
+	def test_amount_rounding_to_zero_is_rejected(self):
+		doc = self.make_bg(amount=0.001)
+		self.assertRaises(frappe.ValidationError, doc.insert)
+
+	def test_positive_amount_is_saved(self):
+		for amount in (0.01, 1000):
+			doc = self.make_bg(amount=amount)
+			doc.insert()
+			self.assertTrue(frappe.db.exists("Bank Guarantee", doc.name))
+
 	def test_end_date_before_start_date_is_rejected(self):
 		doc = self.make_bg(start_date="2026-06-30", end_date="2026-06-01")
 		self.assertRaises(frappe.ValidationError, doc.insert)
