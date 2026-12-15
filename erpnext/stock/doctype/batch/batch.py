@@ -408,7 +408,8 @@ def split_batch(batch_no: str, item_code: str, warehouse: str, qty: float, new_b
 
 
 def validate_split_batch_qty(batch_no: str, warehouse: str, qty: float):
-	if qty <= 0:
+	# `not qty > 0` (rather than `qty <= 0`) also rejects NaN, for which every comparison is False
+	if not qty > 0:
 		frappe.throw(_("Qty to split must be greater than zero"))
 
 	precision = frappe.get_precision("Stock Entry Detail", "qty")

@@ -640,7 +640,7 @@ class TestBatch(ERPNextTestSuite):
 		batch_no = get_batch_from_bundle(receipt.items[0].serial_and_batch_bundle)
 		batch_count = frappe.db.count("Batch", {"parent_batch": batch_no})
 
-		for qty in (0, -5):
+		for qty in (0, -5, float("nan")):
 			with self.assertRaisesRegex(ValidationError, "Qty to split must be greater than zero"):
 				split_batch(batch_no, "ITEM-BATCH-1", warehouse, qty)
 
