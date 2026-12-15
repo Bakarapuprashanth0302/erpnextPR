@@ -47,7 +47,7 @@ class BankGuarantee(Document):
 		if not (self.customer or self.supplier):
 			frappe.throw(_("Select the customer or supplier."))
 
-		if flt(self.amount, self.precision("amount")) <= 0:
+		if not flt(self.amount, self.precision("amount")) > 0:
 			frappe.throw(_("Amount must be greater than zero."))
 
 		if self.start_date and self.end_date:
